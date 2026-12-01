@@ -66,23 +66,15 @@ namespace ParkShare.Infrastructure.Repositories
 
         /// <inheritdoc/>
         public async Task<IReadOnlyList<AvailabilityWindow>> GetOpenOverlappingWindowsAsync(long listingId, DateTime startDateTime, DateTime endDateTime, CancellationToken cancellationToken)
-            => await _db.AvailabilityWindows
-                .AsNoTracking()
-                .Where(window => window.ListingId == listingId
-                    && !window.IsBlocked
-                    && window.EndDateTime > startDateTime
-                    && window.StartDateTime < endDateTime)
-                .OrderBy(window => window.StartDateTime)
+            => await _db.EffectiveAvailability(listingId, startDateTime, endDateTime)
+                .Where(w => !w.IsBlocked).OrderBy(w => w.StartDateTime)
+                .Select(w => new AvailabilityWindow { ListingId = w.ListingId, StartDateTime = w.StartDateTime, EndDateTime = w.EndDateTime, IsBlocked = false })
                 .ToListAsync(cancellationToken);
 
         /// <inheritdoc/>
         public Task<bool> HasBlockedOverlapAsync(long listingId, DateTime startDateTime, DateTime endDateTime, CancellationToken cancellationToken)
-            => _db.AvailabilityWindows
-                .AsNoTracking()
-                .AnyAsync(window => window.ListingId == listingId
-                    && window.IsBlocked
-                    && window.EndDateTime > startDateTime
-                    && window.StartDateTime < endDateTime, cancellationToken);
+            => _db.EffectiveAvailability(listingId, startDateTime, endDateTime)
+                .AnyAsync(w => w.IsBlocked, cancellationToken);
 
         /// <inheritdoc/>
         public Task SaveChangesAsync(CancellationToken cancellationToken)

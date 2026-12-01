@@ -31,6 +31,8 @@ namespace ParkShare.Application
             services.AddScoped<IAmenityService, AmenityService>();
             services.AddScoped<IListingReadService, ListingReadService>();
             services.AddScoped<IAvailabilityService, AvailabilityService>();
+            services.AddScoped<IAvailabilityScheduleService, AvailabilityScheduleService>();
+            services.AddScoped<IAvailabilityIntegrityService, AvailabilityIntegrityService>();
             services.AddScoped<IBookingService, BookingService>();
             services.AddScoped<INotificationService, NotificationService>();
             services.AddScoped<IChatService, ChatService>();

@@ -1,3 +1,5 @@
+import { AvailabilityCalendar } from '../api/availability/availability.models';
+import { daySegments, segmentTime } from './availability-segments';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -21,7 +23,7 @@ export interface BookingPeriodEdit {
   imports: [ReactiveFormsModule, DatePipe, DecimalPipe, ArrivalPickerComponent, StayDurationComponent],
   template: `
     <div class="period-fields">
-      <div><label [for]="prefix + '-arrival'">Arrival</label><app-arrival-picker [inputId]="prefix + '-arrival'" [compact]="compact" [formControl]="arrival" /></div>
+      <div><label [for]="prefix + '-arrival'">Arrival</label><app-arrival-picker [inputId]="prefix + '-arrival'" [compact]="compact" [listingId]="listingId" [formControl]="arrival" (calendarLoaded)="calendar = $event" /></div>
       <div><label [for]="prefix + '-duration'">Length of stay</label><app-stay-duration [inputId]="prefix + '-duration'" [compact]="compact" [formControl]="duration" /></div>
     </div>
     @if (departure && !compact) {
@@ -30,6 +32,7 @@ export interface BookingPeriodEdit {
       </div>
     }
     @if (endDateTime && !departure) { <p class="period-error">Saved departure: {{ endDateTime }}. Choose a valid arrival and length of stay.</p> }
+    @if (availabilityMessage) { <p class="period-error" role="status">{{ availabilityMessage }}</p> }
   `,
   styles: [`
     :host { display: block; min-width: 0; }
@@ -46,6 +49,22 @@ export interface BookingPeriodEdit {
   `]
 })
 export class BookingPeriodComponent implements OnChanges {
+  /** Optional listing availability for the booking picker; absent in general discovery. */
+  @Input() listingId: number | null = null;
+  /** Latest complete picker snapshot for precise stay feedback. */
+  calendar?: AvailabilityCalendar;
+  /** Explains a conflicting stay while keeping partially free dates selectable. */
+  get availabilityMessage(): string {
+    const data=this.calendar, start=this.arrival.value, end=this.departure;
+    if(!data || data.listingId!==this.listingId || !start || !end || start<data.startDateTime || end>data.endDateTime)return '';
+    const a=start.length===16?start+':00':start, b=end.length===16?end+':00':end;
+    const overlaps=data.segments.some(x=>x.kind!=='open'&&x.startDateTime<b&&x.endDateTime>a);
+    let covered=a;
+    if(!data.isAlwaysAvailable)for(const row of data.segments.filter(x=>x.kind==='open').sort((x,y)=>x.startDateTime.localeCompare(y.startDateTime))){if(row.endDateTime<=covered)continue;if(row.startDateTime>covered)break;covered=row.endDateTime;if(covered>=b)break;}
+    if(!overlaps&&(data.isAlwaysAvailable||covered>=b))return '';
+    const free=daySegments(data,start.slice(0,10)).filter(x=>x.kind==='available').map(segmentTime).join(', ');
+    return `This stay overlaps unavailable hours. ${free?'Available on this date: '+free+'.':'No available hours on this date.'} Choose a different time or length of stay.`;
+  }
   /** Uses the compact discovery-bar layout without changing booking forms. */
   @Input() compact = false;
   /** Identifier namespace for labelled form controls. */

@@ -24,6 +24,33 @@ namespace ParkShare.Api.Controllers
     {
         private readonly ICurrentUserService _currentUser;
 
+        /// <summary>Returns public intervals without booking or participant identities.</summary>
+        [AllowAnonymous]
+        [HttpGet("calendar/{listingId:long}")]
+        public async Task<IActionResult> Calendar(long listingId, [FromQuery] DateTime startDateTime, [FromQuery] DateTime endDateTime)
+            => HandleQueryResult<AvailabilityCalendarResponse, AvailabilityCalendarResult>(await _mediator.Send(new GetAvailabilityCalendarQuery
+            { ListingId = listingId, StartDateTime = startDateTime, EndDateTime = endDateTime }, HttpContext.RequestAborted));
+
+        /// <summary>Returns the authenticated owner's bounded schedule calendar.</summary>
+        [HttpGet("owner-calendar/{listingId:long}")]
+        public async Task<IActionResult> OwnerCalendar(long listingId, [FromQuery] DateTime startDateTime, [FromQuery] DateTime endDateTime)
+        {
+            var unauthorized = RequireCurrentUserId(_currentUser, out var ownerId);
+            if (unauthorized is not null) return unauthorized;
+            return HandleQueryResult<AvailabilityCalendarResponse, AvailabilityCalendarResult>(await _mediator.Send(new GetAvailabilityCalendarQuery
+            { ListingId = listingId, StartDateTime = startDateTime, EndDateTime = endDateTime, OwnerId = ownerId }, HttpContext.RequestAborted));
+        }
+
+        /// <summary>Creates, edits, deletes or atomically converts a recurring schedule.</summary>
+        [HttpPost("schedule")]
+        public async Task<IActionResult> ChangeSchedule([FromBody] ScheduleMutationRequest request)
+        {
+            var unauthorized = RequireCurrentUserId(_currentUser, out var ownerId);
+            if (unauthorized is not null) return unauthorized;
+            return HandleCommandResult<ScheduleMutationResponse, ScheduleMutationResult>(await _mediator.Send(new ChangeAvailabilityScheduleCommand
+            { OwnerId = ownerId, Change = _mapper.Map<ScheduleChange>(request) }, HttpContext.RequestAborted));
+        }
+
         /// <summary>
         /// Creates the controller.
         /// </summary>

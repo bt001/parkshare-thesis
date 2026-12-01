@@ -19,6 +19,11 @@ namespace ParkShare.Api.Mappings
         /// <param name="cfg">AutoMapper profile.</param>
         public void CreateMappings(Profile cfg)
         {
+            cfg.CreateMap<ScheduleMutationRequest, ScheduleChange>();
+            cfg.CreateMap<ScheduleMutationResponse, ScheduleMutationResult>();
+            cfg.CreateMap<AvailabilityCalendarResponse, AvailabilityCalendarResult>();
+            cfg.CreateMap<AvailabilitySegment, AvailabilitySegmentResult>();
+            cfg.CreateMap<ScheduleResponse, AvailabilityScheduleResult>();
             cfg.CreateMap<CreateAvailabilityWindowRequest, CreateAvailabilityWindowCommand>();
             cfg.CreateMap<CreateAvailabilityWindowResponse, AvailabilityWindowMutationResult>();
 

@@ -11,6 +11,7 @@ namespace ParkShare.Application.Services
     public class AvailabilityService : IAvailabilityService
     {
         private readonly IBookingRepository _bookingRepository;
+        private readonly IAvailabilityIntegrityService _integrity;
         private readonly IRepositoryTransactionCoordinator _transactions;
         private readonly ILogger<AvailabilityService> _logger;
         private readonly IListingRepository _listingRepository;
@@ -24,9 +25,10 @@ namespace ParkShare.Application.Services
             IAvailabilityWindowRepository availabilityWindowRepository,
             IBookingRepository bookingRepository,
             IRepositoryTransactionCoordinator transactions,
-            ILogger<AvailabilityService> logger)
+            ILogger<AvailabilityService> logger, IAvailabilityIntegrityService integrity)
         {
             _bookingRepository = bookingRepository;
+            _integrity = integrity;
             _transactions = transactions;
             _logger = logger;
             _listingRepository = listingRepository ?? throw new ArgumentNullException(nameof(listingRepository));
@@ -99,6 +101,8 @@ namespace ParkShare.Application.Services
                 entity.IsBlocked = isBlocked;
                 entity.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
                 await _availabilityWindowRepository.SaveChangesAsync(ct);
+                var conflict = await _integrity.ValidateAsync(ownerId, listingId, listing.IsAlwaysAvailable, ct);
+                if (conflict is not null) return ServiceResult<UpdateAvailabilityWindowResponse>.Conflict(conflict);
                 await transaction.CommitAsync(ct);
                 return ServiceResult<UpdateAvailabilityWindowResponse>.Success(new UpdateAvailabilityWindowResponse
                 {
@@ -132,6 +136,8 @@ namespace ParkShare.Application.Services
                 var entity = await _availabilityWindowRepository.GetByIdAsync(availabilityWindowId, ct);
                 if (entity is null) return ServiceResult<DeleteAvailabilityWindowResponse>.WithError("Availability window not found.");
                 await _availabilityWindowRepository.DeleteAsync(entity, ct);
+                var conflict = await _integrity.ValidateAsync(ownerId, listingId, listing.IsAlwaysAvailable, ct);
+                if (conflict is not null) return ServiceResult<DeleteAvailabilityWindowResponse>.Conflict(conflict);
                 await transaction.CommitAsync(ct);
                 return ServiceResult<DeleteAvailabilityWindowResponse>.Success(new DeleteAvailabilityWindowResponse { AvailabilityWindowId = availabilityWindowId });
             }

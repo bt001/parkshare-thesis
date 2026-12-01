@@ -42,7 +42,7 @@
         <button class="another-request" type="button" (click)="makeAnotherRequest()">Make another request</button>
       } @else {
         <form aria-describedby="booking-time-note" [formGroup]="bookingForm" (ngSubmit)="submitBooking()">
-          <app-booking-period prefix="booking" [startDateTime]="bookingForm.controls.startDateTime.value" [endDateTime]="bookingForm.controls.endDateTime.value" [pricePerHour]="listing.pricePerHour" (periodChange)="editPeriod($event)" />
+          <app-booking-period prefix="booking" [listingId]="listing.id" [startDateTime]="bookingForm.controls.startDateTime.value" [endDateTime]="bookingForm.controls.endDateTime.value" [pricePerHour]="listing.pricePerHour" (periodChange)="editPeriod($event)" />
 
           <button type="submit" [disabled]="isSubmitting">
             {{ isSubmitting ? 'Sending request…' : 'Request booking' }}
@@ -85,12 +85,13 @@
             <p class="eyebrow">Plan your visit</p>
             <h2>Availability</h2>
           </div>
-          <span>{{ availabilityWindows.length }} upcoming {{ availabilityWindows.length === 1 ? 'time period' : 'time periods' }}</span>
+          <span>{{ availabilityWindows.length }} one-off upcoming {{ availabilityWindows.length === 1 ? 'time period' : 'time periods' }}</span>
         </div>
 
+        <app-listing-schedules [listingId]="listing.id" (hasOpenSchedules)="hasOpenSchedules = $event" />
         @if (listing.isAlwaysAvailable) {
-          <p class="availability-note">This space is generally available at any time, except during the blocked periods shown below.</p>
-        } @else if (openWindows.length === 0) {
+          <p class="availability-note">This space is generally available at any time, except during blocked or booked periods shown in the calendar.</p>
+        } @else if (openWindows.length === 0 && !hasOpenSchedules) {
           <p class="availability-note">The owner has not published any upcoming available times.</p>
         }
 

@@ -115,15 +115,15 @@ namespace ParkShare.Infrastructure.Repositories
             {
                 var start = startDateTime.Value;
                 var end = endDateTime.Value;
-                // Full union coverage starts at arrival and has no uncovered window end before departure.
+                var windows = _db.EffectiveAvailability(0, start, end);
                 query = query.Where(listing =>
-                    !listing.AvailabilityWindows.Any(w => w.IsBlocked && w.StartDateTime < end && w.EndDateTime > start)
+                    !windows.Any(w => w.ListingId == listing.Id && w.IsBlocked && w.StartDateTime < end && w.EndDateTime > start)
                     && !listing.Bookings.Any(b => b.Status == ParkShare.Common.Enums.BookingStatus.Confirmed
                         && b.StartDateTime < end && b.EndDateTime > start)
                     && (listing.IsAlwaysAvailable || (
-                        listing.AvailabilityWindows.Any(w => !w.IsBlocked && w.StartDateTime <= start && w.EndDateTime > start)
-                        && !listing.AvailabilityWindows.Any(w => !w.IsBlocked && w.EndDateTime > start && w.EndDateTime < end
-                            && !listing.AvailabilityWindows.Any(next => !next.IsBlocked
+                        windows.Any(w => w.ListingId == listing.Id && !w.IsBlocked && w.StartDateTime <= start && w.EndDateTime > start)
+                        && !windows.Any(w => w.ListingId == listing.Id && !w.IsBlocked && w.EndDateTime > start && w.EndDateTime < end
+                            && !windows.Any(next => next.ListingId == listing.Id && !next.IsBlocked
                                 && next.StartDateTime <= w.EndDateTime && next.EndDateTime > w.EndDateTime)))));
             }
 

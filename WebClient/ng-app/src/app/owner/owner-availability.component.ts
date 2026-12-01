@@ -1,3 +1,4 @@
+import { ScheduleEditorComponent } from './schedule-editor.component';
 import { ParkingPeriodPipe } from '../shared/parking-date.pipe';
 import { ArrivalPickerComponent } from '../shared/arrival-picker.component';
 import { AvailabilityCalendarComponent } from './availability-calendar.component';
@@ -20,7 +21,7 @@ interface AvailabilityForm {
 @Component({
   selector: 'app-owner-availability',
   standalone: true,
-  imports: [ParkingPeriodPipe, ArrivalPickerComponent, ReactiveFormsModule, RouterLink, AvailabilityCalendarComponent],
+  imports: [ParkingPeriodPipe, ArrivalPickerComponent, ReactiveFormsModule, RouterLink, AvailabilityCalendarComponent, ScheduleEditorComponent],
   templateUrl: './owner-availability.component.html',
   styleUrl: './owner-workspace.scss'
 })
@@ -36,6 +37,8 @@ export class OwnerAvailabilityComponent implements OnInit {
     note: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] })
   });
 
+  /** Refreshes the effective calendar after a recurring mutation. */
+  scheduleRevision = 0;
   listing?: ListingDetails;
   windows: AvailabilityWindow[] = [];
   editingId?: number;

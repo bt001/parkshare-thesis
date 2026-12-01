@@ -13,6 +13,7 @@ namespace ParkShare.Application.Services
     public class ListingService : IListingService
     {
         private readonly IAmenityRepository _amenityRepository;
+        private readonly IAvailabilityIntegrityService _integrity;
         private readonly IListingAmenityRepository _listingAmenityRepository;
         private readonly ILogger<ListingService> _logger;
         private readonly IUserRepository _userRepository;
@@ -28,9 +29,10 @@ namespace ParkShare.Application.Services
             IUserRoleRepository userRoleRepository,
             IListingRepository listingRepository,
             IRepositoryTransactionCoordinator transactionCoordinator, ILogger<ListingService> logger,
-            IAmenityRepository amenityRepository, IListingAmenityRepository listingAmenityRepository)
+            IAmenityRepository amenityRepository, IListingAmenityRepository listingAmenityRepository, IAvailabilityIntegrityService integrity)
         {
             _amenityRepository = amenityRepository;
+            _integrity = integrity;
             _listingAmenityRepository = listingAmenityRepository;
             _logger = logger;
             _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
@@ -187,6 +189,9 @@ namespace ParkShare.Application.Services
                 listing.Address = address;
                 listing.Size = size;
                 listing.IsAlwaysAvailable = isAlwaysAvailable;
+
+                var coverageConflict = await _integrity.ValidateAsync(ownerId, id, isAlwaysAvailable, ct);
+                if (coverageConflict is not null) return ServiceResult<UpdateListingResponse>.Conflict(coverageConflict);
 
                 if (amenityIds is not null)
                     await _listingAmenityRepository.ReplaceAsync(id, amenityIds, ct);

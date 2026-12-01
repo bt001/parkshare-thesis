@@ -47,6 +47,7 @@ namespace ParkShare.Infrastructure
             services.AddScoped<IAmenityRepository, AmenityRepository>();
             services.AddScoped<IListingAmenityRepository, ListingAmenityRepository>();
             services.AddScoped<IAvailabilityWindowRepository, AvailabilityWindowRepository>();
+            services.AddScoped<IAvailabilityScheduleRepository, AvailabilityScheduleRepository>();
             services.AddScoped<IBookingRepository, BookingRepository>();
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<IChatMessageRepository, ChatMessageRepository>();

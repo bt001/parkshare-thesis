@@ -13,3 +13,9 @@ small { font-size: .7rem; overflow-wrap: anywhere; }
 article { border-top: 1px solid var(--line); padding-top: .75rem; margin-top: .75rem; } article p { margin: .4rem 0; }
 @media(max-width:480px) { section { padding: .5rem; } .month { gap: .15rem; } small { font-size: .6rem; } }
 .short-label, .mobile-key { display: none; } @media(max-width:480px) { .full-label { display: none; } .short-label, .mobile-key { display: block; font-size: .75rem; } .day { min-height: 3.5rem; } }
+.calendar-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,24%);gap:1.2rem;margin-top:.7rem}
+.calendar-layout aside {background:var(--soft);border-radius:.7rem;padding:.9rem;min-width:0}
+.day {align-items:stretch;text-align:left;justify-content:space-between;min-height:6rem;gap:.45rem}
+.legend {display:flex;gap:.7rem;flex-wrap:wrap;font-size:.75rem}.legend span:nth-child(1){color:#286853}.legend span:nth-child(2){color:#a63f4b}.legend span:nth-child(3){color:#50679b}.legend span:nth-child(4){color:var(--muted)}
+.edit-occurrence{margin-top:.7rem;width:100%;font-size:.8rem}
+@media(max-width:850px){.calendar-layout{grid-template-columns:1fr}.calendar-layout aside{margin-top:.5rem}.day{min-height:5rem}.month{gap:.15rem}}

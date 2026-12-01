@@ -75,6 +75,9 @@ internal static partial class Program
             await Test("photo concurrency, fresh ownership, rollback and cleanup failures", PhotoTransactions);
             await Test("owner structured address lookup, cache separation and safe failures", OwnerAddressSearch);
             await Test("place provider configuration, cache, budget and safe failures", PlaceSearch);
+            await Test("ongoing recurrence, exceptions, future splits and privacy", RecurringCalendar);
+            await Test("custom recurrence patterns, seasonal wall time and listing locks", RecurringPatterns);
+            await Test("recurring conflicts and atomic calendar conversion", RecurringTransactions);
             await Test("search periods, geography, paging and fresh booking checks", SearchAvailability);
             await Test("search quality projections, filters, sorting and estimates", SearchQuality);
             await Test("viewport bounds, edges, wrapping and pagination", SearchViewport);
@@ -242,7 +245,7 @@ internal static partial class Program
     {
         var (listing, _, _) = await Fixture();
         await Race(listing, async db => Check((await new ListingService(new UserRepository(db), new UserRoleRepository(db), new ListingRepository(db),
-                new RepositoryTransactionCoordinator(db), NullLogger<ListingService>.Instance, new AmenityRepository(db), new ListingAmenityRepository(db)).DeactivateAsync(listing, _owner, Ct)).IsSuccessful, "deactivate succeeds"),
+                new RepositoryTransactionCoordinator(db), NullLogger<ListingService>.Instance, new AmenityRepository(db), new ListingAmenityRepository(db), new AvailabilityIntegrityService(new BookingRepository(db), new AvailabilityWindowRepository(db))).DeactivateAsync(listing, _owner, Ct)).IsSuccessful, "deactivate succeeds"),
             async db => Check((await Availability(db).CreateAsync(listing, _owner, Future.AddDays(1), Future.AddDays(1).AddHours(1), true, null, Ct)).IsSuccessful, "window create succeeds"));
     }
 
@@ -264,7 +267,7 @@ internal static partial class Program
 
     /// <summary>Creates the real availability service and SQL repositories.</summary>
     private static AvailabilityService Availability(ParkShareDbContext db)
-        => new(new ListingRepository(db), new AvailabilityWindowRepository(db), new BookingRepository(db), new RepositoryTransactionCoordinator(db), NullLogger<AvailabilityService>.Instance);
+        => new(new ListingRepository(db), new AvailabilityWindowRepository(db), new BookingRepository(db), new RepositoryTransactionCoordinator(db), NullLogger<AvailabilityService>.Instance, new AvailabilityIntegrityService(new BookingRepository(db), new AvailabilityWindowRepository(db)));
 
     /// <summary>Creates the real booking service and SQL repositories.</summary>
     private static BookingService BookingService(ParkShareDbContext db)

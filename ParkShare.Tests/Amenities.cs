@@ -14,7 +14,7 @@ internal static partial class Program
     /// <summary>Creates the listing service with SQL repositories.</summary>
     private static ListingService Listings(ParkShareDbContext db) => new(new UserRepository(db), new UserRoleRepository(db),
         new ListingRepository(db), new RepositoryTransactionCoordinator(db), NullLogger<ListingService>.Instance,
-        new AmenityRepository(db), new ListingAmenityRepository(db));
+        new AmenityRepository(db), new ListingAmenityRepository(db), new AvailabilityIntegrityService(new BookingRepository(db), new AvailabilityWindowRepository(db)));
 
     /// <summary>Checks catalog reads and complete owner selection workflows.</summary>
     private static async Task AmenityWorkflow()

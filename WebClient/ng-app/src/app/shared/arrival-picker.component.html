@@ -2,7 +2,7 @@
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18"/></svg>
   <span [class.empty]="!value">{{ label }}</span>
 </button>
-<dialog #dialog [attr.aria-labelledby]="inputId + '-heading'" (cancel)="$event.preventDefault(); close()" (keydown)="containFocus($event)" (click)="dismissBackdrop($event)">
+<dialog #dialog [class.with-availability]="listingId" [attr.aria-labelledby]="inputId + '-heading'" (cancel)="$event.preventDefault(); close()" (keydown)="containFocus($event)" (click)="dismissBackdrop($event)">
   <div class="picker-body">
   <div class="picker-heading"><div><strong [id]="inputId + '-heading'">{{ pickerLabel }}</strong><small>Athens local time</small></div><button type="button" aria-label="Close date and time picker" (click)="close()">&times;</button></div>
   <div class="view-switch" role="group" aria-label="Choose date or time">
@@ -16,14 +16,19 @@
     @for (week of weeks; track $index) {
       <div class="calendar-row" role="row">
         @for (date of week; track date) {
-          <button type="button" role="gridcell" [attr.aria-label]="date | date:'fullDate':'UTC'" [attr.aria-selected]="day === date" [attr.aria-current]="date === minimumDay ? 'date' : null" [disabled]="isDisabled || (restrictPastDates && date < minimumDay)" [tabIndex]="day === date ? 0 : -1" [class.outside]="date.slice(0,7) !== month.toISOString().slice(0,7)" (click)="chooseDay(date)" (keydown)="navigate($event, date)">{{ +date.slice(8) }}</button>
+          <button type="button" role="gridcell" [attr.aria-label]="((date + 'T00:00:00Z') | date:'fullDate':'UTC') + (listingId ? ': ' + availabilityLabel(date) : '')" [attr.aria-selected]="day === date" [attr.aria-current]="date === minimumDay ? 'date' : null" [disabled]="isDisabled || (restrictPastDates && date < minimumDay) || isUnavailable(date)" [tabIndex]="focusDay === date ? 0 : -1" [class.outside]="date.slice(0,7) !== month.toISOString().slice(0,7)" (click)="chooseDay(date)" (keydown)="navigate($event, date)"><span>{{ +date.slice(8) }}</span>@if (listingId) {<app-day-segments [slices]="slices(calendar, date)" />}</button>
         }
       </div>
     }
   </div>
+    @if (listingId) {
+      @if (calendarLoading) {<p role="status">Loading availability…</p>}
+      @if (calendarError) {<p role="alert">{{ calendarError }} <button type="button" (click)="loadAvailability()">Retry availability</button></p>}
+      @if (calendar) {<div class="selected-hours" aria-live="polite"><strong>{{ (day + 'T00:00:00Z') | date:'EEE, d MMM':'UTC' }} · Hours</strong>@for (slice of slices(calendar, day); track $index) {<span>{{ slice.kind === 'available' ? 'Available' : slice.kind === 'blocked' ? 'Blocked' : slice.kind === 'booked' ? 'Booked' : 'Closed' }} {{ sliceTime(slice) }}</span>}</div><p class="availability-legend">Green: available · Hatched: blocked · Blue: booked · Grey: closed</p>}
+    }
     <div class="time-summary"><button type="button" (click)="switchView('time')" aria-label="Choose time">Time <strong>{{ hour }}:{{ minute }}</strong></button><button type="button" [disabled]="isDisabled" (click)="today()">Today</button></div>
   } @else {
-    <p class="clock-date">{{ day | date:'EEE, d MMM yyyy':'UTC' }} · Athens time</p>
+    <p class="clock-date">{{ (day + 'T00:00:00Z') | date:'EEE, d MMM yyyy':'UTC' }} · Athens time</p>
     <app-clock-time [value]="hour + ':' + minute" [disabled]="isDisabled" (timeChange)="selectClockTime($event)" />
     <button class="today-time" type="button" [disabled]="isDisabled" (click)="today()">Today, next available minute</button>
   }

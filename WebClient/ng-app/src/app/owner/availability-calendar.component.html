@@ -1,24 +1,19 @@
 <section aria-label="Availability calendar">
-  <header><h2>Availability calendar</h2><button type="button" (click)="refresh.emit()" [disabled]="unavailable || loading">Refresh calendar</button></header>
-  <p>{{ alwaysAvailable ? 'Available by default, except blocked periods and confirmed bookings.' : 'Available during the hours you set, except blocked periods and confirmed bookings.' }}</p>
-  <p class="hint">Athens local time. Select a day to see exact times. A day may include both available and blocked periods.</p>
+  <header><div><h2>Availability calendar</h2><p class="hint">{{ alwaysAvailable ? 'Available by default, except blocked periods and confirmed bookings.' : 'Available during the hours you set, except blocked periods and confirmed bookings.' }}</p></div><button type="button" (click)="load(); refresh.emit()" [disabled]="unavailable || loading">Refresh calendar</button></header>
+  <p class="hint">Athens local time · Each bar runs from 00:00 to 24:00. Select a day for exact hours.</p>
   <nav aria-label="Calendar month"><button type="button" (click)="moveMonth(-1)">Previous month</button><strong aria-live="polite">{{ month | date:'MMMM yyyy' }}</strong><button type="button" (click)="moveMonth(1)">Next month</button><button type="button" (click)="today()">Today</button></nav>
-  @if (unavailable) { <p role="status">Calendar windows are unavailable while availability is loading or needs retry.</p> }
-  @if (loading) { <p role="status">Loading confirmed bookings…</p> }
-  @if (error) { <p role="alert">{{ error }} <button type="button" (click)="loadBookings()">Retry bookings</button></p> }
-  <p class="mobile-key">O: Open · B: Blocked · C: Confirmed</p>
-  <div class="month">
-    @for (weekday of weekdays; track weekday) { <span class="weekday">{{ weekday }}</span> }
+  @if (loading) {<p role="status">Loading availability…</p>}
+  @if (unavailable || error) {<p role="alert">{{ error || 'Availability is temporarily unknown.' }} <button type="button" (click)="load()">Retry calendar</button></p>}
+  <div class="calendar-layout"><div><div class="month">
+    @for (weekday of weekdays; track weekday) {<span class="weekday">{{ weekday }}</span>}
     @for (day of days; track $index) {
-      @if (day) { <button class="day" type="button" [attr.aria-label]="day + (labels(day) ? ': ' + labels(day) : '')" [attr.aria-pressed]="selected === day" (click)="selected = day"><span>{{ +day.slice(8) }}</span><small class="full-label">{{ labels(day) }}</small><small class="short-label" aria-hidden="true">{{ labels(day).replaceAll('Open', 'O').replaceAll('Blocked', 'B').replaceAll('Confirmed', 'C') }}</small></button> }
-      @else { <span></span> }
+      @if (day) {<button class="day" type="button" [attr.aria-label]="label(day)" [attr.aria-pressed]="selected === day" (click)="selected = day"><span>{{ +day.slice(8) }}</span>@if (!unavailable) {<app-day-segments [slices]="slices(calendar, day)" />}</button>} @else {<span></span>}
     }
-  </div>
-  <h3>{{ selected | date:'fullDate' }}</h3>
-  @if (!unavailable) {
-    @for (period of periods(selected); track $index) {
-      <article><strong>{{ period.label }}</strong><p><time>{{ period.start | parkingPeriod:period.end }}</time></p>@if (period.note) { <p>{{ period.note }}</p> }</article>
-    } @empty { <p>{{ loading || error ? 'Booking information is incomplete.' : 'No published windows or confirmed bookings touch this day.' }}</p> }
-  }
+  </div><p class="legend"><span>▰ Available</span><span>▧ Blocked</span><span>▰ Booked</span><span>▰ Closed</span></p></div>
+  <aside aria-live="polite"><h3>{{ selected | date:'fullDate' }}</h3>
+    @if (!unavailable && !loading && calendar) {
+      @for (slice of slices(calendar, selected); track $index) {<article [class]="slice.kind"><strong>{{ slice.kind === 'available' ? 'Available' : slice.kind === 'blocked' ? 'Blocked' : slice.kind === 'booked' ? 'Booked' : 'Closed' }}</strong><p>{{ time(slice) }}</p></article>}
+      @for (occurrence of occurrences; track $index) {<button class="edit-occurrence" type="button" (click)="editOccurrence.emit(occurrence)">Edit repeating {{ occurrence.kind === 'blocked' ? 'block' : 'hours' }} · {{ occurrence.occurrenceDate | date:'d MMM' }}</button>}
+    }
+  </aside></div>
 </section>
-

@@ -14,9 +14,10 @@ describe('OwnerAvailabilityComponent', () => {
   let component: OwnerAvailabilityComponent;
   let fixture: ComponentFixture<OwnerAvailabilityComponent>;
   const listingService = jasmine.createSpyObj<ListingService>('ListingService', ['getById']);
-  const availabilityService = jasmine.createSpyObj<AvailabilityService>('AvailabilityService', ['getForOwner', 'create', 'update', 'delete']);
+  const availabilityService = jasmine.createSpyObj<AvailabilityService>('AvailabilityService', ['getForOwner', 'create', 'update', 'delete', 'getCalendar', 'changeSchedule']);
 
   beforeEach(async () => {
+    availabilityService.getCalendar.and.returnValue(of({listingId:3,startDateTime:'2030-01-01T00:00:00',endDateTime:'2030-02-01T00:00:00',isAlwaysAvailable:false,segments:[],schedules:[]}));
     availabilityService.create.calls.reset();
     listingService.getById.and.returnValue(of({ amenities: [], id: 3, ownerId: 1, title: 'Scheduled', description: 'Space', latitude: 44, longitude: 26, pricePerHour: 10, isActive: true, isAlwaysAvailable: false, createdAt: '2026-07-13' }));
     availabilityService.getForOwner.and.returnValue(of({ listingId: 3, totalCount: 0, items: [] }));

@@ -14,7 +14,7 @@ describe('ListingDetailComponent', () => {
   let component: ListingDetailComponent;
   let fixture: ComponentFixture<ListingDetailComponent>;
   const listingService = jasmine.createSpyObj<ListingService>('ListingService', ['getById']);
-  const availabilityService = jasmine.createSpyObj<AvailabilityService>('AvailabilityService', ['getForListing']);
+  const availabilityService = jasmine.createSpyObj<AvailabilityService>('AvailabilityService', ['getForListing', 'getCalendar']);
   const bookingService = jasmine.createSpyObj<BookingService>('BookingService', ['create']);
   const authService = jasmine.createSpyObj<AuthService>('AuthService', [], {
     session: {
@@ -68,6 +68,7 @@ describe('ListingDetailComponent', () => {
   };
 
   beforeEach(async () => {
+    availabilityService.getCalendar.and.returnValue(of({listingId:3,startDateTime:'2030-01-01T00:00:00',endDateTime:'2030-02-01T00:00:00',isAlwaysAvailable:false,segments:[],schedules:[]}));
     listingService.getById.calls.reset();
     availabilityService.getForListing.calls.reset();
     bookingService.create.calls.reset();
@@ -295,7 +296,7 @@ describe('ListingDetailComponent', () => {
 describe('ListingDetailComponent with an invalid route id', () => {
   it('rejects the route without calling APIs', async () => {
     const listingService = jasmine.createSpyObj<ListingService>('ListingService', ['getById']);
-    const availabilityService = jasmine.createSpyObj<AvailabilityService>('AvailabilityService', ['getForListing']);
+    const availabilityService = jasmine.createSpyObj<AvailabilityService>('AvailabilityService', ['getForListing', 'getCalendar']);
 
     await TestBed.configureTestingModule({
       imports: [ListingDetailComponent],

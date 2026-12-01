@@ -37,6 +37,11 @@ namespace ParkShare.Infrastructure.Persistence
         public DbSet<Amenity> Amenities => Set<Amenity>();
         public DbSet<ListingAmenity> ListingAmenities => Set<ListingAmenity>();
         public DbSet<AvailabilityWindow> AvailabilityWindows => Set<AvailabilityWindow>();
+        /// <summary>Recurring availability rules.</summary>
+        public DbSet<AvailabilitySchedule> AvailabilitySchedules => Set<AvailabilitySchedule>();
+        /// <summary>Queries effective windows for a finite range; zero listing selects all listings.</summary>
+        public IQueryable<EffectiveAvailabilityRow> EffectiveAvailability(long listingId, DateTime start, DateTime end)
+            => Set<EffectiveAvailabilityRow>().FromSqlInterpolated($"SELECT * FROM dbo.EffectiveAvailability({listingId}, {start}, {end})");
         public DbSet<Booking> Bookings => Set<Booking>();
         public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
         public DbSet<Notification> Notifications => Set<Notification>();
@@ -51,6 +56,21 @@ namespace ParkShare.Infrastructure.Persistence
                 relationship.DeleteBehavior = DeleteBehavior.NoAction;
             }
 
+            modelBuilder.Entity<EffectiveAvailabilityRow>().HasNoKey().ToView("EffectiveAvailabilityRows");
+            modelBuilder.Entity<AvailabilitySchedule>(entity =>
+            {
+                entity.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasMany(x => x.Exceptions).WithOne().HasForeignKey(x => x.ScheduleId).OnDelete(DeleteBehavior.Cascade);
+                entity.Property(x => x.Frequency).HasMaxLength(10);
+                entity.Property(x => x.Note).HasMaxLength(500);
+                entity.HasIndex(x => x.ListingId);
+            });
+            modelBuilder.Entity<AvailabilityException>(entity =>
+            {
+                entity.Property(x => x.OccurrenceDate).HasColumnType("date");
+                entity.Property(x => x.Note).HasMaxLength(500);
+                entity.HasIndex(x => new { x.ScheduleId, x.OccurrenceDate }).IsUnique();
+            });
             modelBuilder.Entity<Notification>(entity =>
             {
                 entity.Property(n => n.Type).HasMaxLength(450);

@@ -1,16 +1,61 @@
+import { AvailabilityCalendar } from '../api/availability/availability.models';
+import { AvailabilityService } from '../api/availability/availability.service';
+import { DaySegmentsComponent } from './day-segments.component';
+import { calendarDayOffset, daySegments, segmentTime } from './availability-segments';
+import { Subscription } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ClockTimeComponent } from './clock-time.component';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectorRef, Component, ElementRef, forwardRef, HostListener, inject, Input, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, EventEmitter, Injector, OnChanges, Output, ElementRef, forwardRef, HostListener, inject, Input, ViewChild } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { departureForStay, nextAthensMinute } from '../services/booking-time';
 
 /** Shared Athens date/time picker with immediate selection and arrival defaults. */
 @Component({
-  selector: 'app-arrival-picker', standalone: true, host: { '[class.compact]': 'compact' }, imports: [DatePipe, ClockTimeComponent],
+  selector: 'app-arrival-picker', standalone: true, host: { '[class.compact]': 'compact' }, imports: [DatePipe, ClockTimeComponent, DaySegmentsComponent],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => ArrivalPickerComponent), multi: true }],
   templateUrl: './arrival-picker.component.html', styleUrl: './arrival-picker.component.scss'
 })
-export class ArrivalPickerComponent implements ControlValueAccessor {
+export class ArrivalPickerComponent implements ControlValueAccessor, OnChanges {
+  /** Optional listing context; general discovery and owner date fields stay unrestricted. */
+  @Input() listingId: number | null = null;
+  /** Publishes the complete current calendar to the booking-period summary. */
+  @Output() calendarLoaded = new EventEmitter<AvailabilityCalendar>();
+  /** Current bounded listing snapshot. */
+  calendar?: AvailabilityCalendar;
+  /** Loading and unknown feedback are separate from unavailable dates. */
+  calendarLoading = false;
+  calendarError = '';
+  /** Shared disjoint interval helpers. */
+  readonly slices = daySegments;
+  readonly sliceTime = segmentTime;
+  private readonly injector = inject(Injector);
+  private readonly lifetime = inject(DestroyRef);
+  private calendarRequest?: Subscription;
+  /** Invalidates listing-specific data when identity changes. */
+  ngOnChanges(changes: import('@angular/core').SimpleChanges): void {
+    if (changes['listingId']) { this.calendarRequest?.unsubscribe(); this.calendar=undefined; this.calendarError=''; if(this.dialog?.nativeElement.open)this.loadAvailability(); }
+  }
+  /** Loads all source intervals for the displayed grid, cancelling stale months. */
+  loadAvailability(): void {
+    if (!this.listingId) return;
+    this.calendarRequest?.unsubscribe(); this.calendar=undefined; this.calendarLoading=true; this.calendarError='';
+    const dates=this.days;
+    this.calendarRequest=this.injector.get(AvailabilityService).getCalendar(this.listingId,dates[0]+'T00:00:00',calendarDayOffset(dates.at(-1)!,1)+'T00:00:00').pipe(takeUntilDestroyed(this.lifetime)).subscribe({
+      next:data=>{this.calendar=data;this.calendarLoading=false;this.calendarLoaded.emit(data);this.changeDetector.detectChanges();this.position();},
+      error:()=>{this.calendarLoading=false;this.calendarError='Availability is temporarily unknown. Retry or check the selected period when booking.';this.changeDetector.detectChanges();this.position();}
+    });
+  }
+  /** A known day is disabled only when its entire day has no free interval. */
+  isUnavailable(day:string):boolean {const intervals=daySegments(this.calendar,day);return intervals.length>0&&!intervals.some(x=>x.kind==='available');}
+  /** Keeps one usable calendar cell in the tab order even when a restored arrival is unavailable. */
+  get focusDay(): string {
+    const usable = (date: string) => (!this.restrictPastDates || date >= this.minimumDay) && !this.isUnavailable(date);
+    return this.days.includes(this.day) && usable(this.day) ? this.day : this.days.find(usable) ?? this.day;
+  }
+  /** Complete accessible label for the date bar. */
+  availabilityLabel(day:string):string {return daySegments(this.calendar,day).map(x=>x.kind+' '+segmentTime(x)).join(', ');}
+
   /** Renders the selected month before modal focus is assigned. */
   private readonly changeDetector = inject(ChangeDetectorRef);
   /** Describes the date/time purpose in the dialog and empty trigger. */
@@ -101,6 +146,7 @@ export class ArrivalPickerComponent implements ControlValueAccessor {
     this.changeDetector.detectChanges();
     const panel = this.dialog.nativeElement;
     panel.showModal();
+    this.loadAvailability();
     this.position();
     (panel.querySelector<HTMLButtonElement>('[aria-selected="true"]:not(:disabled)') ?? panel.querySelector<HTMLButtonElement>('button'))?.focus();
   }
@@ -132,13 +178,13 @@ export class ArrivalPickerComponent implements ControlValueAccessor {
     this.month = new Date(`${this.day.slice(0, 7)}-01T00:00:00Z`);
   }
   /** Selects today's next future Athens minute immediately. */
-  today(): void { if (this.isDisabled) return; this.setDraft(nextAthensMinute()); this.saveSelection(); }
+  today(): void { if (this.isDisabled) return; const value=nextAthensMinute(), blocked=this.isUnavailable(value.slice(0,10)); this.setDraft(value); this.loadAvailability(); if(!blocked)this.saveSelection(); }
   /** Selects a calendar day immediately while leaving time controls available. */
-  chooseDay(day: string): void { if (this.isDisabled) return; this.day = day; this.saveSelection(); }
+  chooseDay(day: string): void { if (this.isDisabled || this.isUnavailable(day)) return; this.day = day; this.saveSelection(); }
   /** Changes the displayed calendar month. */
   moveMonth(delta: number): void {
     const next = new Date(this.month); next.setUTCMonth(next.getUTCMonth() + delta);
-    if (next.getUTCFullYear() >= 1 && next.getUTCFullYear() <= 9999) this.month = next;
+    if (next.getUTCFullYear() >= 1 && next.getUTCFullYear() <= 9999) { this.month = next; this.loadAvailability(); }
   }
   /** Publishes each date/time selection without closing the picker. */
   private saveSelection(): void { this.value = `${this.day}T${this.hour}:${this.minute}`; this.change(this.value); this.touched(); }
@@ -157,8 +203,11 @@ export class ArrivalPickerComponent implements ControlValueAccessor {
     event.preventDefault(); date.setUTCDate(date.getUTCDate() + delta);
     this.day = date.toISOString().slice(0, 10);
     if (this.restrictPastDates && this.day < this.minimumDay) this.day = this.minimumDay;
+    for (let n=0; this.isUnavailable(this.day) && n<42; n++) this.day=calendarDayOffset(this.day, delta<0?-1:1);
     this.saveSelection();
+    const oldMonth=this.month.toISOString().slice(0,7);
     this.month = new Date(`${this.day.slice(0, 7)}-01T00:00:00Z`);
+    if(oldMonth!==this.month.toISOString().slice(0,7))this.loadAvailability();
     setTimeout(() => this.dialog.nativeElement.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus());
   }
   /** Dismisses only pointer clicks outside the dialog, preserving interior whitespace. */

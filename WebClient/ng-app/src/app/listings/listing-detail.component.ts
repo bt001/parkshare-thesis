@@ -1,3 +1,4 @@
+import { ListingSchedulesComponent } from './listing-schedules.component';
 import { ParkingPeriodPipe } from '../shared/parking-date.pipe';
 import { BookingPeriodComponent, BookingPeriodEdit } from '../shared/booking-period.component';
 import { ListingPhotosComponent } from './listing-photos.component';
@@ -27,7 +28,7 @@ interface BookingForm {
 @Component({
   selector: 'app-listing-detail',
   standalone: true,
-  imports: [ParkingPeriodPipe, BookingPeriodComponent, DecimalPipe, ReactiveFormsModule, RouterLink, ListingReviewsComponent, ListingPhotosComponent],
+  imports: [ParkingPeriodPipe, BookingPeriodComponent, DecimalPipe, ReactiveFormsModule, RouterLink, ListingReviewsComponent, ListingPhotosComponent, ListingSchedulesComponent],
   templateUrl: './listing-detail.component.html',
   styleUrl: './listing-detail.component.scss'
 })
@@ -64,6 +65,8 @@ export class ListingDetailComponent implements OnInit {
   /** Whether the route identifies a listing that can be retried. */
   canRetryListing = false;
   listing?: ListingDetails;
+  /** Recurring open rules supplement one-off schedule previews. */
+  hasOpenSchedules = false;
   availabilityWindows: AvailabilityWindow[] = [];
   selectedWindowId?: number;
   bookingResult?: BookingResult;

@@ -4,6 +4,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AvailabilityCalendar, ScheduleChange,
   AvailabilityWindow,
   AvailabilityWindowRequest,
   CreateAvailabilityWindowRequest,
@@ -15,6 +16,19 @@ import {
 @Injectable({ providedIn: 'root' })
 export class AvailabilityService {
   private readonly http = inject(HttpClient);
+
+  /** Retrieves a bounded snapshot; owner reads include private schedule notes. */
+  getCalendar(listingId: number, startDateTime: string, endDateTime: string, owner = false): Observable<AvailabilityCalendar> {
+    const params = new HttpParams().set('startDateTime', startDateTime).set('endDateTime', endDateTime);
+    return this.http.get<AvailabilityCalendar>(`api/availability/${owner ? 'owner-calendar' : 'calendar'}/${listingId}`, {
+      params, context: new HttpContext().set(ANONYMOUS_API, !owner)
+    });
+  }
+
+  /** Applies a create/edit/delete series operation atomically. */
+  changeSchedule(request: ScheduleChange): Observable<{ scheduleId: number }> {
+    return this.http.post<{ scheduleId: number }>('api/availability/schedule', request);
+  }
 
   getForListing(listingId: number, startDateTime?: string): Observable<GetAvailabilityWindowsResult> {
     let params = new HttpParams();

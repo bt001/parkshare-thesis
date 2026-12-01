@@ -1,0 +1,17 @@
+import { TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
+import { AvailabilityCalendar } from '../api/availability/availability.models';
+import { AvailabilityService } from '../api/availability/availability.service';
+import { ArrivalPickerComponent } from './arrival-picker.component';
+import { BookingPeriodComponent } from './booking-period.component';
+
+describe('Renter listing availability picker',()=>{
+  const data:AvailabilityCalendar={listingId:3,startDateTime:'2030-01-01T00:00:00',endDateTime:'2030-02-01T00:00:00',isAlwaysAvailable:true,segments:[{startDateTime:'2030-01-15T00:00:00',endDateTime:'2030-01-16T00:00:00',kind:'booked'},{startDateTime:'2030-01-16T00:00:00',endDateTime:'2030-01-16T12:00:00',kind:'blocked'},{startDateTime:'2030-01-16T12:30:00',endDateTime:'2030-01-17T00:00:00',kind:'blocked'}],schedules:[]};
+  let service:jasmine.SpyObj<AvailabilityService>;
+  beforeEach(()=>{service=jasmine.createSpyObj('AvailabilityService',['getCalendar']);service.getCalendar.and.returnValue(of(data));TestBed.configureTestingModule({providers:[{provide:AvailabilityService,useValue:service}]});});
+  it('disables only a known fully unavailable day and permits a 30-minute gap',()=>{const f=TestBed.createComponent(ArrivalPickerComponent);f.componentRef.setInput('listingId',3);f.detectChanges();const c=f.componentInstance;c.calendar=data;expect(c.isUnavailable('2030-01-15')).toBeTrue();expect(c.isUnavailable('2030-01-16')).toBeFalse();expect(c.isUnavailable('2030-02-01')).toBeFalse();c.writeValue('2030-01-14T10:00');c.chooseDay('2030-01-15');expect(c.value).toBe('2030-01-14T10:00');});
+  it('cancels stale months and keeps retrieval failure distinct from unavailable dates',()=>{const f=TestBed.createComponent(ArrivalPickerComponent);f.componentRef.setInput('listingId',3);f.detectChanges();const c=f.componentInstance;c.writeValue('2030-01-16T12:00');c.open();const pending=new Subject<AvailabilityCalendar>();service.getCalendar.and.returnValue(pending);c.moveMonth(1);expect(pending.observed).toBeTrue();service.getCalendar.and.returnValue(throwError(()=>new Error('offline')));c.moveMonth(1);expect(pending.observed).toBeFalse();expect(c.calendar).toBeUndefined();expect(c.calendarError).toContain('unknown');c.close();});
+  it('keeps general search and owner date fields independent of listing schedules',()=>{const f=TestBed.createComponent(ArrivalPickerComponent);f.detectChanges();f.componentInstance.open();expect(service.getCalendar).not.toHaveBeenCalled();f.componentInstance.close();});
+  it('keeps date labels aligned with displayed day numbers outside UTC browser timezones',()=>{const f=TestBed.createComponent(ArrivalPickerComponent);f.detectChanges();const c=f.componentInstance;c.writeValue('2030-01-15T10:00');c.open();f.detectChanges();const cell=Array.from(f.nativeElement.querySelectorAll('[role=gridcell]')).find((x:any)=>x.getAttribute('aria-label')==='Tuesday, January 15, 2030') as HTMLElement;expect(cell).toBeDefined();expect(cell.textContent?.trim()).toBe('15');c.close();});
+  it('explains why a two-hour stay does not fit a short free interval',()=>{const f=TestBed.createComponent(BookingPeriodComponent);f.componentRef.setInput('listingId',3);f.componentRef.setInput('startDateTime','2030-01-16T12:00');f.componentRef.setInput('endDateTime','2030-01-16T14:00');f.detectChanges();const c=f.componentInstance;c.calendar=data;expect(c.availabilityMessage).toContain('12:00–12:30');c.duration.setValue(30);expect(c.availabilityMessage).toBe('');});
+});
