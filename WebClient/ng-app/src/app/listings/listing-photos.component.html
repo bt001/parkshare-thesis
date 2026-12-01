@@ -1,12 +1,10 @@
 <section [class.public-gallery]="!editable" aria-labelledby="photos-heading">
   <h2 id="photos-heading">Photos</h2>
   @if (editable) {
-    <p>Upload JPEG or PNG images, up to 5 MiB each. Maximum 8 photos. Photo changes save separately.</p>
-    <label for="listing-photo-file">Choose photo</label>
-    <input id="listing-photo-file" type="file" accept="image/jpeg,image/png" (change)="select($event)"
+    <p>Choose JPEG or PNG images, up to 5 MiB each. Maximum 8 photos. Selected photos upload automatically and save separately.</p>
+    <label for="listing-photo-file">Choose photos</label>
+    <input id="listing-photo-file" type="file" multiple accept="image/jpeg,image/png" (change)="select($event)"
       [disabled]="!ready || !!busy || photos.length >= 8 || sessionChanged" />
-    @if (selected) { <p class="filename">Selected: {{ selected.name }}</p> }
-    <button type="button" (click)="upload()" [disabled]="!selected || !ready || !!busy || photos.length >= 8 || sessionChanged">Upload photo</button>
     @if (photos.length >= 8) { <p>Photo limit reached. Remove a photo to add another.</p> }
   }
   @if (loading) { <p role="status">Loading photos…</p> }
@@ -28,7 +26,14 @@
       <figure>
         @if (broken.has(photo.id)) { <div class="image-fallback" role="img" [attr.aria-label]="'Photo ' + (index + 1) + ' unavailable'">Photo unavailable. {{ editable ? 'Refresh' : 'Retry' }} photos to try again.</div> }
         @else { <img [src]="imageUrl(photo.url)" [alt]="'Parking space photo ' + (index + 1)" loading="lazy" (error)="broken.add(photo.id)" /> }
-        @if (editable) { <figcaption><button type="button" (click)="remove(photo)" [disabled]="!ready || !!busy || sessionChanged" [attr.aria-label]="'Remove photo ' + (index + 1)">Remove photo</button></figcaption> }
+        @if (editable) {
+          <figcaption>
+            <button type="button" class="remove-photo" (click)="remove(photo)" [disabled]="!ready || !!busy || sessionChanged" [attr.aria-label]="'Remove photo ' + (index + 1)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6" /></svg>
+              Remove photo
+            </button>
+          </figcaption>
+        }
       </figure>
     }
   </div>

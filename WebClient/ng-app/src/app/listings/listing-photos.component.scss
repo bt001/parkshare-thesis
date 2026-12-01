@@ -30,4 +30,6 @@ section:not(.public-gallery) h2 { font-size: 1.15rem; }
 section:not(.public-gallery) p { color: var(--muted); font-size: .9rem; }
 section:not(.public-gallery) button { border-radius: .45rem; min-height: 2.5rem; font-weight: 600; }
 section:not(.public-gallery) button:hover { background: var(--soft); }
+section:not(.public-gallery) .remove-photo { display: inline-flex; align-items: center; gap: .4rem; background: #fff1f0; border-color: #e7b8b5; color: var(--danger); }
+section:not(.public-gallery) .remove-photo:hover:not(:disabled) { background: #fce1df; border-color: #d69a96; }
 section:not(.public-gallery) [role=alert] { color: var(--danger); }
